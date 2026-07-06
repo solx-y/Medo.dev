@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  clerkId   String   @unique
+  email     String   @unique
+  username  String   @unique
+  fullName  String?
+  password  String?
+  avatarUrl String?
+  credits   Int      @default(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects           Project[]
+  creditTransactions CreditTransaction[]
+}
+
+model Project {
+  id                  String   @id @default(uuid())
+  projectId           String   @unique @default(uuid())
+  title               String
+  prompt              String
+  duration            Int      // seconds: 5, 10, 15, 20
+  aspectRatio         String   // "16:9" or "9:16"
+  status              String   @default("pending") // pending, generating, completed, failed
+  thumbnailColor      String?
+  aiPrompt            String?  @db.Text
+  themeConfig         Json?
+  remotionComposition String?  @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  generatedVideos GeneratedVideo[]
+  chatMessages  ChatMessage[]
+}
+
+model CreditTransaction {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Int      // positive = credit, negative = debit
+  operation   String   // NEW_VIDEO | MODIFY_VIDEO | PLAN_SUBSCRIPTION | PLAN_RENEWAL | ADMIN_TOPUP
+  description String?
+  metadata    Json?    // { planKey, subscriptionId, eventType }
+  createdAt   DateTime @default(now())
+}
+
+model GeneratedVideo {
+  id         String   @id @default(uuid())
+  url        String
+  resolution String   // e.g., "1080p", "4K"
+  format     String   // e.g., "mp4", "webm"
+  fileSize   Int?     // bytes
+  duration   Int      // seconds
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  role      String   // "user" | "assistant" | "system"
+  content   String   @db.Text
+  metadata  Json?    // { requiresConfirmation, confirmed, creditsCost, patchApplied }
+  createdAt DateTime @default(now())
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+}
